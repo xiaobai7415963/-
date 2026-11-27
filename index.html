@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
-  <title>Folio · PDF 工作台</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; frame-src 'self' file:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Folio · 本地工具台</title>
   <link rel="icon" href="vendor/icons/layers-2.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="vendor/pdf-lib.min.js"></script>
@@ -18,15 +18,16 @@
     <span class="local"><img src="vendor/icons/lock-keyhole.svg" alt="">本地模式</span>
   </div></header>
   <main class="shell">
-    <div class="intro"><h1>PDF 工作台</h1><p>在浏览器中合并、拆分与压缩你的 PDF 文件。</p></div>
+    <div class="intro"><h1>本地工具台</h1><p>处理 PDF 文件，管理每月收入纳税明细。</p></div>
     <div class="workspace">
-      <nav aria-label="PDF 工具">
+      <nav aria-label="本地工具">
         <h2 class="caption">工具</h2>
         <button data-tool="merge" aria-pressed="true"><img src="vendor/icons/files.svg" alt=""><span>合并 PDF</span><img class="arrow" src="vendor/icons/arrow-right.svg" alt=""></button>
         <button data-tool="split" aria-pressed="false"><img src="vendor/icons/scissors.svg" alt=""><span>拆分 PDF</span><img class="arrow" src="vendor/icons/arrow-right.svg" alt=""></button>
         <button data-tool="compress" aria-pressed="false"><img src="vendor/icons/minimize-2.svg" alt=""><span>压缩 PDF</span><img class="arrow" src="vendor/icons/arrow-right.svg" alt=""></button>
+        <button data-tool="income" aria-pressed="false"><img src="vendor/icons/file-text.svg" alt=""><span>收入纳税明细</span><img class="arrow" src="vendor/icons/arrow-right.svg" alt=""></button>
       </nav>
-      <section class="panel" aria-labelledby="tool-title">
+      <section class="panel" id="pdf-panel" aria-labelledby="tool-title">
         <h2 id="tool-title">合并 PDF</h2>
         <p id="description">按指定顺序，将多个 PDF 合并为一份文档。</p>
         <div id="drop" class="drop">
@@ -47,6 +48,7 @@
         <a class="download" id="download" hidden><img src="vendor/icons/download.svg" alt="">下载结果</a>
         <div class="privacy"><img src="vendor/icons/shield-check.svg" alt="">文件仅在此设备上处理</div>
       </section>
+      <iframe id="income-panel" title="收入纳税明细" hidden></iframe>
     </div>
   </main>
 </body>

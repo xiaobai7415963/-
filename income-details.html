@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>收入纳税明细 · 个人账本</title>
+<style>
+  :root { color-scheme:light; font:16px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; color:#333; background:#eef0f4; --blue:#286bb5; --line:#e5e7eb; --gap:#f4f5f8 }
+  * { box-sizing:border-box }
+  body,h1,h2,p,ul { margin:0 }
+  button,input { font:inherit; color:inherit }
+  button { background:none; border:0; cursor:pointer; transition:transform .15s,opacity .15s }
+  button:active { transform:scale(.98) }
+  :focus-visible { outline:2px solid var(--blue); outline-offset:-2px }
+  .book { max-width:560px; margin:auto; min-height:100vh; min-height:100dvh; background:var(--gap); animation:appear .2s ease-out }
+  .context { display:flex; justify-content:space-between; background:#18191c; color:#fff; padding:7px 17px; font-size:12px }
+  .context span:last-child { color:#d7d9de }
+  .heading { display:grid; grid-template-columns:1fr auto 1fr; gap:3px; align-items:center; min-height:48px; padding:0 10px; background:white; border-bottom:1px solid var(--line) }
+  h1 { font-size:18px; font-weight:550; letter-spacing:.02em }
+  .action { color:var(--blue); min-height:44px; padding:0 6px; font-size:14px }
+  #filter { justify-self:start; font-variant-numeric:tabular-nums }
+  #add { justify-self:end }
+  .summary { background:white; margin:11px 0; padding:6px 17px }
+  .sum { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:43px }
+  .sum + .sum { border-top:1px solid var(--line) }
+  output,time { font-variant-numeric:tabular-nums }
+  output { text-align:right; overflow-wrap:anywhere }
+  ul { padding:0; list-style:none }
+  li { margin-bottom:10px; background:white }
+  #range-summary { padding:4px 17px 10px; color:#535861; font-size:14px }
+  .month-head { display:flex; align-items:center; justify-content:space-between; padding:6px 17px; min-height:44px; border-bottom:1px solid var(--line) }
+  .month-head h2 { font-size:16px; margin:0 }
+  .month-head small { color:#676b72 }
+  .group ul li { margin:0 }
+  .group ul li + li { border-top:1px solid var(--line) }
+  .group .row-title time { display:none }
+  .record { display:block; width:100%; position:relative; padding:14px 48px 17px 17px; text-align:left; overflow-wrap:anywhere }
+  .record:hover { background:#fafbfd }
+  .record::after { content:""; position:absolute; right:20px; top:50%; width:9px; height:9px; border:solid #b7b9be; border-width:1.5px 1.5px 0 0; transform:translateY(-50%) rotate(45deg) }
+  .row-title { display:flex; align-items:baseline; justify-content:space-between; gap:14px; font-size:18px; margin-bottom:5px }
+  time { white-space:nowrap }
+  .detail { display:block; color:#777a81; font-size:14px; line-height:1.8 }
+  .empty { padding:36px 18px; text-align:center; color:#676b72 }
+  .notice:not(:empty) { padding:8px 17px; background:#fff; color:#384f68; font-size:14px }
+  dialog { width:min(410px,calc(100% - 28px)); max-height:90vh; max-height:90dvh; overflow:auto; padding:0; border:1px solid var(--line); border-radius:12px; color:inherit }
+  dialog:modal { overscroll-behavior:contain; animation:appear .18s ease-out }
+  dialog::backdrop { background:rgb(20 27 36 / .36); overflow:hidden; overscroll-behavior:contain }
+  dialog form { padding:20px }
+  h2 { font-size:20px; margin-bottom:12px }
+  label { display:grid; gap:4px; font-size:14px; color:#535861; margin:9px 0 }
+  input { display:block; min-width:0; width:100%; min-height:44px; padding:7px 10px; background:white; border:1px solid #bcc3cc; border-radius:5px; font-size:16px }
+  .amounts { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+  .controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:18px }
+  .controls button { min-height:44px; padding:0 12px; border-radius:5px }
+  .cancel { margin-left:auto }
+  .primary { background:var(--blue); color:white }
+  .remove { color:#a13e3a }
+  .error { font-size:14px; color:#a13e3a }
+  .edit-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px }
+  #batch-preview { font-size:14px; color:#535861 }
+  [hidden] { display:none!important }
+  @keyframes appear { from { opacity:0; transform:translateY(4px) } to { opacity:1; transform:translateY(0) } }
+  @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important } button:active { transform:none } }
+</style>
+</head>
+<body>
+<main class="book">
+  <div class="context"><span>个人账本</span><span>本机保存</span></div>
+  <header class="heading"><button id="filter" class="action" aria-haspopup="dialog">月份范围 ▾</button><h1>收入纳税明细</h1><button id="add" class="action">新增</button></header>
+  <section class="summary" aria-label="当前所选月份的合计">
+    <div class="sum"><span>收入合计</span><output id="income-total"></output></div>
+    <div class="sum"><span>已申报税额合计</span><output id="tax-total"></output></div>
+  </section>
+  <p id="notice" class="notice" role="status"></p>
+  <p id="range-summary" role="status" hidden></p>
+  <ul id="records" aria-label="收入明细"></ul>
+  <p id="empty" class="empty" hidden>暂无记录，可点右上角“新增”录入。</p>
+</main>
+<dialog id="month-dialog" aria-labelledby="month-title"><form id="filter-form">
+  <h2 id="month-title">选择月份范围</h2>
+  <label>开始月份<input name="start" type="month" min="0001-01" max="9999-12" placeholder="YYYY-MM" pattern="(?!0000)[0-9]{4}-(0[1-9]|1[0-2])" required autofocus></label>
+  <label>结束月份<input name="end" type="month" min="0001-01" max="9999-12" placeholder="YYYY-MM" pattern="(?!0000)[0-9]{4}-(0[1-9]|1[0-2])" required></label>
+  <div class="controls"><button type="button" id="all" class="action">全部月份</button><button class="cancel" type="button">取消</button><button class="primary">查看</button></div>
+</form></dialog>
+<dialog id="editor" aria-labelledby="edit-title"><form id="record-form">
+  <div class="edit-heading"><h2 id="edit-title">编辑明细</h2><button id="open-batch" type="button" class="action">按月批量设置</button></div>
+  <label>所属月份<input name="month" type="month" min="0001-01" max="9999-12" required autofocus></label>
+  <label>所得项目<input name="category" required maxlength="80"></label>
+  <label>所得项目小类<input name="subtype" required maxlength="120"></label>
+  <label>扣缴义务人<input name="payer" required maxlength="180"></label>
+  <div class="amounts"><label>收入（元）<input name="income" inputmode="decimal" required pattern="[0-9]{1,12}([.][0-9]{1,2})?" title="请输入非负金额，最多两位小数"></label>
+    <label>已申报税额（元）<input name="tax" inputmode="decimal" required pattern="[0-9]{1,12}([.][0-9]{1,2})?" title="请输入非负金额，最多两位小数"></label></div>
+  <p class="error" id="error" role="alert"></p>
+  <div class="controls"><button class="remove" type="button" id="delete">删除记录</button><button class="cancel" type="button">取消</button><button class="primary">保存</button></div>
+</form></dialog>
+<dialog id="salary-dialog" aria-labelledby="salary-title"><form id="salary-form">
+  <h2 id="salary-title">按月批量设置工资</h2>
+  <div class="amounts">
+    <label>开始月份<input name="start" type="month" min="0001-01" max="9999-12" pattern="(?!0000)[0-9]{4}-(0[1-9]|1[0-2])" required autofocus></label>
+    <label>结束月份<input name="end" type="month" min="0001-01" max="9999-12" pattern="(?!0000)[0-9]{4}-(0[1-9]|1[0-2])" required></label>
+  </div>
+  <label>扣缴义务人<input name="payer" list="salary-payers" required maxlength="180" placeholder="选择或输入单位名称"></label>
+  <datalist id="salary-payers"></datalist>
+  <label>统一月薪（元）<input name="income" inputmode="decimal" pattern="[0-9]{1,12}([.][0-9]{1,2})?" required></label>
+  <label id="new-tax-label" hidden>新增月份每月已申报税额（元）<input name="tax" inputmode="decimal" pattern="[0-9]{1,12}([.][0-9]{1,2})?" placeholder="实际税额为零时填 0" disabled></label>
+  <p id="batch-preview" role="status"></p>
+  <p id="batch-error" class="error" role="alert"></p>
+  <div class="controls"><button class="cancel" type="button">取消</button><button class="primary">保存工资</button></div>
+</form></dialog>
+<template id="row"><li><button class="record" type="button"><span class="row-title"><span></span><time></time></span><span class="detail"></span><span class="detail"></span><span class="detail"></span><span class="detail"></span></button></li></template>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const form = byId("record-form");
+const editor = byId("editor");
+const filterForm = byId("filter-form");
+const filterDialog = byId("month-dialog");
+const storageKey = "folio.income-details.v1";
+const seed = ["12","11","10","09","08"].map(month => ({
+  id: "sample-" + month, month: "2025-" + month, category: "工资薪金", subtype: "正常工资薪金",
+  payer: "示例单位（虚构）", income: "10000.00", tax: "100.00"
+}));
+let records;
+let range = null;
+let editing;
+const cents = value => {
+  const [yuan, fraction = ""] = value.split(".");
+  return BigInt(yuan) * 100n + BigInt(fraction.padEnd(2,"0"));
+};
+const money = amount => (amount / 100n) + "." + String(amount % 100n).padStart(2,"0");
+function thisMonth() {
+  const date = new Date();
+  return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2,"0");
+}
+function readRecords() {
+  const saved = localStorage.getItem(storageKey);
+  return saved === null ? seed.slice() : JSON.parse(saved);
+}
+function recordItem(row) {
+    const item = byId("row").content.cloneNode(true);
+    item.querySelector(".row-title span").textContent = row.category;
+    const time = item.querySelector("time");
+    time.dateTime = time.textContent = row.month;
+    const lines = ["所得项目小类：" + row.subtype, "扣缴义务人：" + row.payer, "收入：" + row.income + "元", "已申报税额：" + row.tax + "元"];
+    item.querySelectorAll(".detail").forEach((node,i) => node.textContent = lines[i]);
+    item.querySelector("button").onclick = () => edit(row);
+    return item;
+}
+function monthIndex(month) {
+  const [year, number] = month.split("-").map(Number);
+  return year * 12 + number - 1;
+}
+function indexedMonth(index) {
+  return String(Math.floor(index / 12)).padStart(4,"0") + "-" + String(index % 12 + 1).padStart(2,"0");
+}
+const newId = () => Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
+function inRange(month) {
+  return !range || (month >= range.start && month <= range.end);
+}
+function render() {
+  const visible = records.filter(row => inRange(row.month)).sort((a,b) => b.month.localeCompare(a.month));
+  const list = document.createDocumentFragment();
+  let income = 0n, tax = 0n;
+  const grouped = new Map();
+  for (const row of visible) {
+    income += cents(row.income);
+    tax += cents(row.tax);
+    if (!range) list.append(recordItem(row));
+    else {
+      if (!grouped.has(row.month)) grouped.set(row.month, []);
+      grouped.get(row.month).push(row);
+    }
+  }
+  const summary = byId("range-summary");
+  summary.hidden = !range;
+  if (range) {
+    const first = monthIndex(range.start), last = monthIndex(range.end);
+    summary.textContent = range.start + " 至 " + range.end + " · " + (last - first + 1) + " 个月 · " + visible.length + " 笔记录";
+    for (let index = last; index >= first; index--) {
+      const month = indexedMonth(index);
+      const rows = grouped.get(month);
+      const group = document.createElement("li");
+      group.className = "group";
+      const head = document.createElement("div");
+      head.className = "month-head";
+      const title = document.createElement("h2");
+      title.textContent = month;
+      head.append(title);
+      group.append(head);
+      if (rows) {
+        const count = document.createElement("small");
+        count.textContent = rows.length + " 笔记录";
+        head.append(count);
+        const entries = document.createElement("ul");
+        for (const row of rows) entries.append(recordItem(row));
+        group.append(entries);
+      } else {
+        const add = document.createElement("button");
+        add.className = "action";
+        add.textContent = "暂无记录 · 新增";
+        add.setAttribute("aria-label", "为 " + month + " 新增记录");
+        add.onclick = () => edit(null, month);
+        head.append(add);
+      }
+      list.append(group);
+    }
+  }
+  byId("records").replaceChildren(list);
+  byId("income-total").textContent = money(income) + "元";
+  byId("tax-total").textContent = money(tax) + "元";
+  byId("empty").hidden = !!range || visible.length > 0;
+}
+function edit(row, month = range ? range.end : thisMonth()) {
+  editing = row;
+  form.reset();
+  byId("error").textContent = "";
+  byId("delete").hidden = !row;
+  byId("open-batch").hidden = !!row;
+  byId("edit-title").textContent = row ? "编辑明细" : "新增明细";
+  const fields = row || {month, category:"工资薪金", subtype:"正常工资薪金"};
+  for (const [key,value] of Object.entries(fields)) {
+    const input = form.elements.namedItem(key);
+    if (input) input.value = value;
+  }
+  editor.showModal();
+}
+function save(record) {
+  try {
+    const latest = readRecords();
+    const index = editing ? latest.findIndex(row => row.id === editing.id) : -1;
+    if (editing && (index < 0 || JSON.stringify(latest[index]) !== JSON.stringify(editing))) {
+      byId("error").textContent = "这条明细已在其他页面改动，请取消后重新打开。";
+      records = latest;
+      render();
+      return;
+    }
+    if (!editing) latest.push(record);
+    else if (record) latest[index] = record;
+    else latest.splice(index,1);
+    localStorage.setItem(storageKey, JSON.stringify(latest));
+    records = latest;
+  } catch {
+    byId("error").textContent = "浏览器无法保存本次修改，请检查本地存储权限或空间。";
+    return;
+  }
+  editor.close();
+  render();
+  byId("notice").textContent = !record ? "已删除" : inRange(record.month) ? "已保存" : "已保存至 " + record.month + "，该月份在当前范围之外。";
+}
+byId("add").onclick = () => edit(null);
+const batch = byId("salary-form");
+const salaryDialog = byId("salary-dialog");
+function salaryPlan(source) {
+  const {start, end, payer, income} = batch.elements;
+  const employer = payer.value.trim();
+  const plan = {added:0, changed:0, existing:new Map(), employer};
+  if (!start.value || !end.value || !employer) return plan;
+  if (start.value > end.value) {
+    plan.error = "结束月份不能早于开始月份。";
+    return plan;
+  }
+  plan.first = monthIndex(start.value);
+  plan.last = monthIndex(end.value);
+  for (const row of source) {
+    if (row.month < start.value || row.month > end.value || row.payer !== employer ||
+        row.category !== "工资薪金" || row.subtype !== "正常工资薪金") continue;
+    if (plan.existing.has(row.month)) {
+      plan.error = row.month + " 有多笔同单位的正常工资，请单独编辑该月或缩小范围。";
+      return plan;
+    }
+    plan.existing.set(row.month,row);
+  }
+  plan.added = plan.last - plan.first + 1 - plan.existing.size;
+  if (income.value && income.validity.valid) {
+    plan.salary = money(cents(income.value));
+    for (const row of plan.existing.values()) if (row.income !== plan.salary) plan.changed++;
+  }
+  return plan;
+}
+function previewSalary(source) {
+  const plan = salaryPlan(source);
+  const tax = batch.elements.tax;
+  tax.disabled = !plan.added;
+  tax.required = !tax.disabled;
+  byId("new-tax-label").hidden = tax.disabled;
+  byId("batch-error").textContent = plan.error || "";
+  byId("batch-preview").textContent = plan.salary && !plan.error
+    ? "将新增 " + plan.added + " 笔，修改 " + plan.changed + " 笔。已有记录保留各月税额。"
+    : "按单位匹配各月的正常工资薪金。";
+  return plan;
+}
+byId("open-batch").onclick = () => {
+  batch.reset();
+  batch.elements.start.value = range ? range.start : form.elements.month.value;
+  batch.elements.end.value = range ? range.end : form.elements.month.value;
+  batch.elements.payer.value = form.elements.payer.value;
+  batch.elements.income.value = form.elements.income.value;
+  batch.elements.tax.value = form.elements.tax.value;
+  const employers = new Set(records.filter(row => row.category === "工资薪金" && row.subtype === "正常工资薪金").map(row => row.payer));
+  byId("salary-payers").replaceChildren(...Array.from(employers, name => new Option(name,name)));
+  previewSalary(records);
+  salaryDialog.showModal();
+};
+batch.oninput = () => previewSalary(records);
+batch.onsubmit = event => {
+  event.preventDefault();
+  batch.elements.payer.value = batch.elements.payer.value.trim();
+  try {
+    const source = readRecords();
+    const plan = previewSalary(source);
+    if (plan.error || !batch.reportValidity()) return;
+    if (JSON.stringify(records) !== JSON.stringify(source)) {
+      records = source;
+      render();
+      byId("batch-error").textContent = "账本已更新，请核对条数后再保存。";
+      return;
+    }
+    const next = source.map(row => plan.existing.get(row.month) === row ? {...row, income:plan.salary} : row);
+    for (let index = plan.first; index <= plan.last; index++) {
+      const month = indexedMonth(index);
+      if (!plan.existing.has(month)) next.push({
+        id:newId(), month, payer:plan.employer, category:"工资薪金", subtype:"正常工资薪金",
+        income:plan.salary, tax:money(cents(batch.elements.tax.value))
+      });
+    }
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    records = next;
+    range = {start:batch.elements.start.value, end:batch.elements.end.value};
+    salaryDialog.close();
+    editor.close();
+    render();
+    byId("notice").textContent = "工资已保存：新增 " + plan.added + " 笔，修改 " + plan.changed + " 笔。";
+  } catch {
+    byId("batch-error").textContent = "无法保存工资，请检查本地存储权限或空间。";
+  }
+};
+byId("filter").onclick = () => {
+  const months = records.map(row => row.month).sort();
+  filterForm.elements.start.value = range ? range.start : months[0] || thisMonth();
+  filterForm.elements.end.value = range ? range.end : months.at(-1) || thisMonth();
+  filterForm.elements.end.setCustomValidity("");
+  filterDialog.showModal();
+};
+function selectRange(value) {
+  range = value;
+  byId("notice").textContent = "";
+  filterDialog.close();
+  render();
+}
+byId("all").onclick = () => selectRange(null);
+filterForm.oninput = () => filterForm.elements.end.setCustomValidity("");
+filterForm.onsubmit = event => {
+  event.preventDefault();
+  const {start, end} = filterForm.elements;
+  if (start.value > end.value) {
+    end.setCustomValidity("结束月份不能早于开始月份");
+    end.reportValidity();
+    return;
+  }
+  selectRange({start:start.value, end:end.value});
+};
+document.querySelectorAll(".cancel").forEach(button => button.onclick = () => button.closest("dialog").close());
+form.onsubmit = event => {
+  event.preventDefault();
+  for (const name of ["category","subtype","payer"]) form.elements[name].value = form.elements[name].value.trim();
+  if (!form.reportValidity()) return;
+  const record = Object.fromEntries(new FormData(form));
+  record.id = editing ? editing.id : newId();
+  record.income = money(cents(record.income));
+  record.tax = money(cents(record.tax));
+  save(record);
+};
+byId("delete").onclick = () => {
+  if (confirm("删除 " + editing.month + " 的这条收入明细？")) save(null);
+};
+function load() {
+  try { records = readRecords(); render(); if (salaryDialog.open) previewSalary(records); }
+  catch {
+    byId("notice").textContent = "无法读取本机账本，请检查浏览器存储或已有数据。";
+    byId("add").disabled = byId("filter").disabled = true;
+  }
+}
+window.addEventListener("storage", event => { if (event.key === storageKey || event.key === null) load(); });
+load();
+</script>
+</body>
+</html>

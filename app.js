@@ -51,12 +51,21 @@ function iconButton(icon, label, action, disabled) {
 }
 
 function refresh() {
-  const config = tools[current];
-  const queue = queues[current];
   for (const button of toolButtons) {
     button.setAttribute("aria-pressed", String(button.dataset.tool === current));
     button.disabled = busy;
   }
+  const ledger = $("income-panel");
+  const showIncome = current === "income";
+  $("pdf-panel").hidden = showIncome;
+  ledger.hidden = !showIncome;
+  document.body.classList.toggle("income-open", showIncome);
+  if (showIncome) {
+    if (!ledger.hasAttribute("src")) ledger.src = "income-details.html";
+    return;
+  }
+  const config = tools[current];
+  const queue = queues[current];
   $("tool-title").textContent = config.title;
   $("description").textContent = config.description;
   $("hint").textContent = config.hint;
